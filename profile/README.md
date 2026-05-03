@@ -51,6 +51,7 @@ There are 3 types of ESP32 firmwares:
 | [deployer](https://github.com/home-anthill/deployer) | Helm | Kubernetes Helm chart for full platform deployment |
 | [mosquitto](https://github.com/home-anthill/mosquitto) | Go + Docker | MQTT broker with dynamic auth entrypoint |
 | [esp32-configurator](https://github.com/home-anthill/esp32-configurator) | Python | CLI: generates C header files from YAML config for ESP32 firmware |
+| [mqtt-communication-checker](https://github.com/home-anthill/mqtt-communication-checker) | Python | Local development helper: publishes MQTT messages and verifies local stores |
 | [k8s-config-reloader](https://github.com/home-anthill/k8s-config-reloader) | Go | K8s sidecar: watches ConfigMaps/Secrets, sends SIGHUP on change |
 | [docs](https://github.com/home-anthill/docs) | — | Architecture diagrams, setup guides, API collections |
 

@@ -169,31 +169,17 @@ Most repositories include their own README and service-specific development guid
 
 The current roadmap is tracked in the public [home-anthill project board](https://github.com/orgs/home-anthill/projects/1/views/1). Use the board as the source of truth for planned work, active items, completed work, and priority changes across repositories.
 
-### Very High
+### Active Public Issues
 
 | Item | Repository |
 |------|------------|
-| [if a poweroutage is registered, you should be able to remove it also from redis to prevent infinite offline notifications](https://github.com/home-anthill/api-server/issues/12) | `home-anthill/api-server` |
-| [support real time notifications also from 'motion' sensors](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-| [controller features must be configurable from admission service with 'props'](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-
-### High
-
-| Item | Repository |
-|------|------------|
-| [add oled display to all firmwares](https://github.com/home-anthill/firmwares/issues/2) | `home-anthill/firmwares` |
-| [add sharing home options to invite other users to use your home](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-
-### Medium
-
-| Item | Repository |
-|------|------------|
-| [add online feature to all devices, instead of a specific power-outage device](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
 | [add gas CH4 sensor](https://github.com/home-anthill/firmwares/issues/3) | `home-anthill/firmwares` |
 
-### Low
+### Project Board Drafts
 
 | Item | Repository |
 |------|------------|
+| [support real time notifications also from 'motion' sensors](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
+| [add sharing home options to invite other users to use your home](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
 | [find better names for all repos/services](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
 | [improve accessibility of web app and android app](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |

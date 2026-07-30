@@ -52,7 +52,7 @@ chmod +x fill-local-db.sh
 
 **home-anthill** is a full-stack home automation project for collecting sensor data, controlling devices, tracking device presence, and sending mobile notifications.
 
-The system starts at the edge: ESP32 microcontrollers run firmware for sensors, controllers, or hybrid devices. They communicate over MQTT with a backend that validates, routes, stores, and exposes device state through APIs. Users interact with the platform through a web dashboard and an Android app backed by GitHub OAuth2 authentication.
+The system starts at the edge: ESP32 microcontrollers run environmental sensor nodes, infrared air-conditioner controllers, or an offline-first thermostat. They communicate over MQTT with a backend that validates, routes, stores, and exposes device state through APIs. Users interact with the platform through a web dashboard and an Android app backed by GitHub OAuth2 authentication.
 
 The project is intentionally split into focused repositories. Each service owns a small part of the system, while the `docs` and `deployer` repositories explain how to run everything together locally or on Kubernetes.
 
@@ -61,6 +61,8 @@ The project is intentionally split into focused repositories. Each service owns 
 - Register homes, rooms, devices, profiles, and sensors.
 - Collect temperature, humidity, motion, light, air pressure, and air quality readings from ESP32 devices.
 - Control supported devices, including infrared air conditioners and thermostat-style controllers.
+- Run an offline-first heating or cooling thermostat with persisted setpoint and tolerance settings, hysteresis control, and dedicated heat, cold, fan, and pump outputs.
+- Bench-test the thermostat without a physical thermocouple by using a second ESP32-S3 as an MCP9600 I2C simulator.
 - Track whether devices are online by consuming signed MQTT presence messages.
 - Store sensor history in MongoDB and online state in Redis.
 - Send Firebase Cloud Messaging notifications when monitored devices go offline.
@@ -73,24 +75,29 @@ Device and service messages are designed around signed payloads rather than trus
 
 - MQTT sensor and presence messages include signed payloads with timestamp, nonce, and HMAC validation.
 - `producer` forwards MQTT messages into RabbitMQ, and `consumer` verifies RabbitMQ message HMACs before applying side effects.
-- `consumer` and `online-receiver` use Redis `SET NX EX` replay keys to reject reused signed nonces.
+- `consumer` and `alarm-receiver` use Redis `SET NX EX` replay keys to reject reused signed nonces.
 - Public user-facing APIs use GitHub OAuth2 and JWT-backed sessions.
 - Profile device API tokens are stored hashed and encrypted in MongoDB, not as plaintext token fields.
 
 Production deployments terminate public TLS at the Kubernetes ingress layer. Internal service traffic is expected to run inside the cluster network.
 
-## Firmware Types
+## Firmware Projects
 
-The ESP32 firmware repository contains multiple device roles:
+The [`firmwares`](https://github.com/home-anthill/firmwares) repository contains independently buildable ESP32 projects:
 
-| Type | Purpose |
-|------|---------|
-| `sensors` | Read environmental values such as temperature, humidity, light, air quality, motion, and air pressure. |
-| `controllers` | Control devices such as air conditioners through supported IR protocols. |
-| `hybrid` | Combine sensing and control in one ESP32 device. |
-| `thermostat` | Coordinate temperature sensing and control-oriented behavior. |
+| Project | Purpose |
+|---------|---------|
+| `dht-light` | Publish DHT22 temperature and humidity readings plus Grove digital light measurements. |
+| `airquality-pir` | Publish Grove air-quality readings and PIR motion events. |
+| `barometer` | Publish atmospheric-pressure readings from a XENSIV sensor. |
+| `ac-beko` | Receive signed MQTT commands and control a Beko air conditioner over COOLIX infrared. |
+| `ac-lg` | Receive signed MQTT commands and control an LG air conditioner over LG infrared. |
+| `thermostat` | Run offline-first heating or cooling control from an MCP9600 thermocouple, with hysteresis, persisted configuration, safe output initialization, and MQTT integration. |
+| `thermostat-mcp9600-simulator` | Emulate an MCP9600 over I2C on a second ESP32-S3 for thermostat bench testing. |
 
 Supported controller work includes Beko `RG52A9/BGEF` and LG `AKB74955603` style IR remotes, with firmware integration built on [`crankyoldgit/IRremoteESP8266`](https://github.com/crankyoldgit/IRremoteESP8266).
+
+The device projects use Arduino CLI and include host-side CMake/GoogleTest suites. The MCP9600 simulator is a standalone ESP-IDF project.
 
 ## Core Repositories
 
@@ -102,12 +109,12 @@ Supported controller work includes Beko `RG52A9/BGEF` and LG `AKB74955603` style
 | [register](https://github.com/home-anthill/register) | Rust | Sensor registration and sensor data retrieval backed by MongoDB. |
 | [producer](https://github.com/home-anthill/producer) | Rust | MQTT-to-RabbitMQ bridge for sensor/event ingestion. |
 | [consumer](https://github.com/home-anthill/consumer) | Rust | RabbitMQ consumer that verifies and persists sensor messages into MongoDB. |
-| [online](https://github.com/home-anthill/online) | Rust | REST API for device online state, Redis-backed presence, and FCM token management. |
-| [online-receiver](https://github.com/home-anthill/online-receiver) | Rust | MQTT-to-Redis service that records signed device presence updates. |
-| [online-alarm](https://github.com/home-anthill/online-alarm) | Rust | Offline-device monitor that sends Firebase Cloud Messaging notifications. |
+| [alarm](https://github.com/home-anthill/alarm) | Rust | REST API for device online state, Redis-backed presence, and FCM token management. |
+| [alarm-receiver](https://github.com/home-anthill/alarm-receiver) | Rust | MQTT-to-Redis service that records signed device presence updates. |
+| [alarm-notifier](https://github.com/home-anthill/alarm-notifier) | Rust | Offline-device monitor that sends Firebase Cloud Messaging notifications. |
 | [gui](https://github.com/home-anthill/gui) | TypeScript / React | Web dashboard for homes, rooms, devices, sensors, and account workflows. |
 | [app](https://github.com/home-anthill/app) | Kotlin / Android | Android app with GitHub OAuth2, device management, and push notifications. |
-| [firmwares](https://github.com/home-anthill/firmwares) | C++ / Arduino | ESP32 firmware for sensors, controllers, thermostat, and hybrid devices. |
+| [firmwares](https://github.com/home-anthill/firmwares) | C++ / Arduino / ESP-IDF | ESP32 sensor nodes, infrared AC controllers, an offline-first thermostat, and an MCP9600 simulator. |
 
 ## Infrastructure And Tooling
 
@@ -119,18 +126,20 @@ Supported controller work includes Beko `RG52A9/BGEF` and LG `AKB74955603` style
 | [sharded-mongodb-compose](https://github.com/home-anthill/sharded-mongodb-compose) | Docker Compose setup for the local sharded MongoDB cluster used by development and tests. |
 | [k8s-config-reloader](https://github.com/home-anthill/k8s-config-reloader) | Kubernetes sidecar that watches mounted ConfigMaps/Secrets and signals another process on change. |
 | [esp32-configurator](https://github.com/home-anthill/esp32-configurator) | Python CLI that generates ESP32 C header configuration from YAML. |
-| [mqtt-communication-checker](https://github.com/home-anthill/mqtt-communication-checker) | Interactive local helper that publishes signed MQTT messages and checks MongoDB/Redis effects. |
+| [mqtt-communication-checker](https://github.com/home-anthill/mqtt-communication-checker) | Local end-to-end CLI that preflights the stack, publishes signed sensor, presence, and controller messages, and verifies MongoDB/Redis effects. |
 
 ## How The Data Flows
 
 1. An ESP32 publishes signed MQTT sensor or presence data to Mosquitto.
 2. `producer` receives sensor messages and writes them to RabbitMQ.
 3. `consumer` verifies message integrity and replay state, then stores sensor values in MongoDB.
-4. `online-receiver` receives presence messages, verifies them, and updates Redis.
+4. `alarm-receiver` receives presence messages, verifies them, and updates Redis.
 5. `online` exposes online state and FCM token APIs.
-6. `online-alarm` checks Redis for offline devices and sends mobile notifications.
+6. `alarm-notifier` checks Redis for offline devices and sends mobile notifications.
 7. `api-server`, `api-devices`, and `admission` manage user-facing device, home, room, profile, and registration workflows.
 8. `gui` and `app` give users web and mobile access to the same backend.
+
+The thermostat keeps its heating or cooling control loop on the ESP32, so local temperature control continues without backend connectivity; MQTT connects it to registration, telemetry, and remote configuration workflows.
 
 ## Documentation
 
@@ -148,7 +157,7 @@ For a full local checkout, see [`docs/download-full-project.sh`](https://github.
 
 | Layer | Technologies |
 |-------|--------------|
-| Edge devices | ESP32, Arduino C++, MQTT |
+| Edge devices | ESP32, Arduino C++, ESP-IDF, MQTT, infrared control, I2C |
 | Backend services | Go, Rust, REST, gRPC, Protobuf |
 | Web and mobile | React, Mantine, Redux Toolkit, Android, Kotlin, Jetpack Compose |
 | Messaging | Mosquitto MQTT, RabbitMQ |
@@ -162,7 +171,7 @@ Most repositories include their own README and service-specific development guid
 - Go and Rust services use `make build` and `make test` where available.
 - The React dashboard uses npm, Vite, Nx, Vitest, React Testing Library, and MSW.
 - Android builds use Gradle and Jetpack Compose.
-- Firmware builds use `arduino-cli` and generated configuration headers.
+- Firmware device builds use `arduino-cli` and generated configuration headers; host tests use CMake/GoogleTest, and the MCP9600 simulator uses ESP-IDF.
 - Local integration testing depends on MongoDB, Redis, RabbitMQ, and Mosquitto running with the documented local settings.
 
 ## Next Steps

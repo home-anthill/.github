@@ -109,7 +109,7 @@ The device projects use Arduino CLI and include host-side CMake/GoogleTest suite
 | [register](https://github.com/home-anthill/register) | Rust | Sensor registration and sensor data retrieval backed by MongoDB. |
 | [producer](https://github.com/home-anthill/producer) | Rust | MQTT-to-RabbitMQ bridge for sensor/event ingestion. |
 | [consumer](https://github.com/home-anthill/consumer) | Rust | RabbitMQ consumer that verifies and persists sensor messages into MongoDB. |
-| [alarm](https://github.com/home-anthill/alarm) | Rust | REST API for device online state, Redis-backed presence, and FCM token management. |
+| [alarm-api](https://github.com/home-anthill/alarm-api) | Rust | REST API for device online state, Redis-backed presence, and FCM token management. |
 | [alarm-receiver](https://github.com/home-anthill/alarm-receiver) | Rust | MQTT-to-Redis service that records signed device presence updates. |
 | [alarm-notifier](https://github.com/home-anthill/alarm-notifier) | Rust | Offline-device monitor that sends Firebase Cloud Messaging notifications. |
 | [gui](https://github.com/home-anthill/gui) | TypeScript / React | Web dashboard for homes, rooms, devices, sensors, and account workflows. |

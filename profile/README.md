@@ -88,7 +88,7 @@ The [`firmwares`](https://github.com/home-anthill/firmwares) repository contains
 | Project | Purpose |
 |---------|---------|
 | `dht-light` | Publish DHT22 temperature and humidity readings plus Grove digital light measurements. |
-| `airquality-pir` | Publish Grove air-quality readings and PIR motion events. |
+| `airquality-motion` | Publish Grove air-quality readings and 24G MmWave HLK-LD2410C motion events. |
 | `barometer` | Publish atmospheric-pressure readings from a XENSIV sensor. |
 | `ac-beko` | Receive signed MQTT commands and control a Beko air conditioner over COOLIX infrared. |
 | `ac-lg` | Receive signed MQTT commands and control an LG air conditioner over LG infrared. |

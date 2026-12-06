@@ -59,13 +59,14 @@ The project is intentionally split into focused repositories. Each service owns 
 ## What It Can Do
 
 - Register homes, rooms, devices, profiles, and sensors.
-- Collect temperature, humidity, motion, light, air pressure, and air quality readings from ESP32 devices.
+- Collect temperature, humidity, illuminance, motion, atmospheric pressure, altitude, measured CO2, air-quality estimates, pH, and water-threshold readings from ESP32 devices.
 - Control supported devices, including infrared air conditioners and thermostat-style controllers.
 - Run an offline-first heating or cooling thermostat with persisted setpoint and tolerance settings, hysteresis control, and dedicated heat, cold, fan, and pump outputs.
 - Bench-test the thermostat without a physical thermocouple by using a second ESP32-S3 as an MCP9600 I2C simulator.
 - Track whether devices are online by consuming signed MQTT presence messages.
 - Store sensor history in MongoDB and online state in Redis.
-- Send Firebase Cloud Messaging notifications when monitored devices go offline.
+- Send Firebase Cloud Messaging notifications for offline devices, detected motion, water reaching a threshold, and thermostat/thermocouple mode errors.
+- Silence notifications per feature and view sent-notification history in the web dashboard and Android app.
 - Provide REST and gRPC APIs for web, mobile, and service-to-service workflows.
 - Run locally with Docker-based infrastructure or in production on a K3s Kubernetes cluster.
 
@@ -73,9 +74,10 @@ The project is intentionally split into focused repositories. Each service owns 
 
 Device and service messages are designed around signed payloads rather than trusted plaintext messages:
 
-- MQTT sensor and presence messages include signed payloads with timestamp, nonce, and HMAC validation.
+- MQTT sensor, presence, alarm, and controller command messages include signed payloads with timestamp, nonce, and HMAC validation.
 - `producer` forwards MQTT messages into RabbitMQ, and `consumer` verifies RabbitMQ message HMACs before applying side effects.
 - `consumer` and `alarm-receiver` use Redis `SET NX EX` replay keys to reject reused signed nonces.
+- Controller firmwares reject replayed signed commands with an in-memory nonce cache.
 - Public user-facing APIs use GitHub OAuth2 and JWT-backed sessions.
 - Profile device API tokens are stored hashed and encrypted in MongoDB, not as plaintext token fields.
 
@@ -87,9 +89,11 @@ The [`firmwares`](https://github.com/home-anthill/firmwares) repository contains
 
 | Project | Purpose |
 |---------|---------|
-| `dht-light` | Publish DHT22 temperature and humidity readings plus Grove digital light measurements. |
-| `airquality-motion` | Publish Grove air-quality readings and 24G MmWave HLK-LD2410C motion events. |
-| `barometer` | Publish atmospheric-pressure readings from a XENSIV sensor. |
+| [`lux-temp-hum`](https://github.com/home-anthill/firmwares/tree/master/lux-temp-hum) | Publish SHT45 temperature/humidity and TSL2591 illuminance readings over I2C. |
+| [`motion`](https://github.com/home-anthill/firmwares/tree/master/motion) | Publish HLK-LD2410C motion readings, signed motion alarms, and online heartbeats. |
+| [`airquality-airpressure`](https://github.com/home-anthill/firmwares/tree/master/airquality-airpressure) | Publish SCD43 measured CO2 and BME688 pressure, altitude, Bosch BSEC2 IAQ, breath VOC equivalent, and estimated CO2 equivalent. |
+| [`ph`](https://github.com/home-anthill/firmwares/tree/master/ph) | Read a pH probe through an ADS1115 differential input, with button-driven, persistent two-point calibration. |
+| [`water-level`](https://github.com/home-anthill/firmwares/tree/master/water-level) | Detect a digital water threshold through a SEN0368 and conversion circuit; publish state, signed threshold alarms, and heartbeats. |
 | `ac-beko` | Receive signed MQTT commands and control a Beko air conditioner over COOLIX infrared. |
 | `ac-lg` | Receive signed MQTT commands and control an LG air conditioner over LG infrared. |
 | `thermostat` | Run offline-first heating or cooling control from an MCP9600 thermocouple, with hysteresis, persisted configuration, safe output initialization, and MQTT integration. |
@@ -109,11 +113,11 @@ The device projects use Arduino CLI and include host-side CMake/GoogleTest suite
 | [register](https://github.com/home-anthill/register) | Rust | Sensor registration and sensor data retrieval backed by MongoDB. |
 | [producer](https://github.com/home-anthill/producer) | Rust | MQTT-to-RabbitMQ bridge for sensor/event ingestion. |
 | [consumer](https://github.com/home-anthill/consumer) | Rust | RabbitMQ consumer that verifies and persists sensor messages into MongoDB. |
-| [alarm-api](https://github.com/home-anthill/alarm-api) | Rust | REST API for device online state, Redis-backed presence, and FCM token management. |
-| [alarm-receiver](https://github.com/home-anthill/alarm-receiver) | Rust | MQTT-to-Redis service that records signed device presence updates. |
-| [alarm-notifier](https://github.com/home-anthill/alarm-notifier) | Rust | Offline-device monitor that sends Firebase Cloud Messaging notifications. |
-| [gui](https://github.com/home-anthill/gui) | TypeScript / React | Web dashboard for homes, rooms, devices, sensors, and account workflows. |
-| [app](https://github.com/home-anthill/app) | Kotlin / Android | Android app with GitHub OAuth2, device management, and push notifications. |
+| [alarm-api](https://github.com/home-anthill/alarm-api) | Rust | REST API for online state, FCM tokens, notification history, and per-feature alarm preferences backed by Redis. |
+| [alarm-receiver](https://github.com/home-anthill/alarm-receiver) | Rust | MQTT-to-Redis service that verifies signed presence updates and queues motion, water-threshold, and thermostat-error alarms. |
+| [alarm-notifier](https://github.com/home-anthill/alarm-notifier) | Rust | Sends grouped offline-device and generic alarm FCM notifications, respects silence preferences, and stores notification history. |
+| [gui](https://github.com/home-anthill/gui) | TypeScript / React | Web dashboard for homes, rooms, devices, sensor/controller features, notification history, and silence controls. |
+| [app](https://github.com/home-anthill/app) | Kotlin / Android | Android app with GitHub OAuth2, sensor/controller features, push notifications, notification history, and silence controls. |
 | [firmwares](https://github.com/home-anthill/firmwares) | C++ / Arduino / ESP-IDF | ESP32 sensor nodes, infrared AC controllers, an offline-first thermostat, and an MCP9600 simulator. |
 
 ## Infrastructure And Tooling
@@ -125,19 +129,22 @@ The device projects use Arduino CLI and include host-side CMake/GoogleTest suite
 | [mosquitto](https://github.com/home-anthill/mosquitto) | Mosquitto MQTT broker image with a dynamic auth entrypoint. |
 | [sharded-mongodb-compose](https://github.com/home-anthill/sharded-mongodb-compose) | Docker Compose setup for the local sharded MongoDB cluster used by development and tests. |
 | [k8s-config-reloader](https://github.com/home-anthill/k8s-config-reloader) | Kubernetes sidecar that watches mounted ConfigMaps/Secrets and signals another process on change. |
-| [esp32-configurator](https://github.com/home-anthill/esp32-configurator) | Python CLI that generates ESP32 C header configuration from YAML. |
-| [mqtt-communication-checker](https://github.com/home-anthill/mqtt-communication-checker) | Local end-to-end CLI that preflights the stack, publishes signed sensor, presence, and controller messages, and verifies MongoDB/Redis effects. |
+| [PCBs](https://github.com/home-anthill/PCBs) | KiCad hardware designs for platform boards and sensor/interface circuits (the local checkout may be named `kicad`). |
+| [esp32-configurator](https://github.com/home-anthill/esp32-configurator) | Python CLI that generates ESP32 C header configuration from YAML using firmware-specific layouts and GPIO settings. |
+| [mqtt-communication-checker](https://github.com/home-anthill/mqtt-communication-checker) | Local end-to-end CLI that preflights the stack, publishes signed sensor, presence, alarm, and controller messages, and verifies MongoDB/Redis effects interactively or with `--all`. |
 
 ## How The Data Flows
 
-1. An ESP32 publishes signed MQTT sensor or presence data to Mosquitto.
+1. An ESP32 publishes signed MQTT sensor, presence, or alarm data to Mosquitto.
 2. `producer` receives sensor messages and writes them to RabbitMQ.
 3. `consumer` verifies message integrity and replay state, then stores sensor values in MongoDB.
-4. `alarm-receiver` receives presence messages, verifies them, and updates Redis.
-5. `online` exposes online state and FCM token APIs.
-6. `alarm-notifier` checks Redis for offline devices and sends mobile notifications.
+4. `alarm-receiver` verifies presence and alarm messages, updates online state, and queues alarms in Redis.
+5. `alarm-api` exposes online state, FCM tokens, notification history, and notification preferences.
+6. `alarm-notifier` checks Redis for offline devices and queued alarms, applies silence preferences, sends mobile notifications, and records successful deliveries.
 7. `api-server`, `api-devices`, and `admission` manage user-facing device, home, room, profile, and registration workflows.
 8. `gui` and `app` give users web and mobile access to the same backend.
+
+For remote control, `api-server` calls `api-devices` over gRPC to publish signed MQTT commands through Mosquitto to the target ESP32.
 
 The thermostat keeps its heating or cooling control loop on the ESP32, so local temperature control continues without backend connectivity; MQTT connects it to registration, telemetry, and remote configuration workflows.
 
@@ -177,18 +184,3 @@ Most repositories include their own README and service-specific development guid
 ## Next Steps
 
 The current roadmap is tracked in the public [home-anthill project board](https://github.com/orgs/home-anthill/projects/1/views/1). Use the board as the source of truth for planned work, active items, completed work, and priority changes across repositories.
-
-### Active Public Issues
-
-| Item | Repository |
-|------|------------|
-| [add gas CH4 sensor](https://github.com/home-anthill/firmwares/issues/3) | `home-anthill/firmwares` |
-
-### Project Board Drafts
-
-| Item | Repository |
-|------|------------|
-| [support real time notifications also from 'motion' sensors](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-| [add sharing home options to invite other users to use your home](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-| [find better names for all repos/services](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |
-| [improve accessibility of web app and android app](https://github.com/orgs/home-anthill/projects/1/views/1) | Draft item |

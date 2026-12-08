@@ -94,12 +94,11 @@ The [`firmwares`](https://github.com/home-anthill/firmwares) repository contains
 | [`airquality-airpressure`](https://github.com/home-anthill/firmwares/tree/master/airquality-airpressure) | Publish SCD43 measured CO2 and BME688 pressure, altitude, Bosch BSEC2 IAQ, breath VOC equivalent, and estimated CO2 equivalent. |
 | [`ph`](https://github.com/home-anthill/firmwares/tree/master/ph) | Read a pH probe through an ADS1115 differential input, with button-driven, persistent two-point calibration. |
 | [`water-level`](https://github.com/home-anthill/firmwares/tree/master/water-level) | Detect a digital water threshold through a SEN0368 and conversion circuit; publish state, signed threshold alarms, and heartbeats. |
-| `ac-beko` | Receive signed MQTT commands and control a Beko air conditioner over COOLIX infrared. |
 | `ac-lg` | Receive signed MQTT commands and control an LG air conditioner over LG infrared. |
 | `thermostat` | Run offline-first heating or cooling control from an MCP9600 thermocouple, with hysteresis, persisted configuration, safe output initialization, and MQTT integration. |
 | `thermostat-mcp9600-simulator` | Emulate an MCP9600 over I2C on a second ESP32-S3 for thermostat bench testing. |
 
-Supported controller work includes Beko `RG52A9/BGEF` and LG `AKB74955603` style IR remotes, with firmware integration built on [`crankyoldgit/IRremoteESP8266`](https://github.com/crankyoldgit/IRremoteESP8266).
+The AC controller supports the LG `AKB74955603` IR remote using [`crankyoldgit/IRremoteESP8266`](https://github.com/crankyoldgit/IRremoteESP8266).
 
 The device projects use Arduino CLI and include host-side CMake/GoogleTest suites. The MCP9600 simulator is a standalone ESP-IDF project.
 
